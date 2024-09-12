@@ -234,7 +234,7 @@ class SsdUtil(StorageCommon):
                 self.health = int(100.0 - (total_lbas_written * 100) / self.nand_endurance)
                 celsius_str = self._parse_re('Temperature_Celsius\s*.*', self.vendor_ssd_info)
                 self.temperature = self._parse_re('\d*\s\(Min.*', celsius_str)
-        except:
+        except (ValueError, IndexError):
             pass
 
     def parse_innodisk_info(self):
