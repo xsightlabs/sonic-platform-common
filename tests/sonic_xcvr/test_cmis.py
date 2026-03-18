@@ -2734,6 +2734,7 @@ class TestCmis(object):
     def test_set_datapath_init(self):
         self.api.xcvr_eeprom.write = MagicMock()
         self.api.xcvr_eeprom.read = MagicMock()
+        self.api.is_coherent_module = MagicMock(return_value=False)
 
         self.api.xcvr_eeprom.read.side_effect = [0x3, 0x00]
         self.api.set_datapath_init(0xff)
@@ -2916,6 +2917,7 @@ class TestCmis(object):
 
     def test_set_application(self):
         self.api.xcvr_eeprom.write = MagicMock()
+        self.api.is_coherent_module = MagicMock(return_value=False)
 
         self.api.xcvr_eeprom.write.call_count = 0
         self.api.set_application(0x00, 1, 0)

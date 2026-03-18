@@ -2621,15 +2621,15 @@ class CmisApi(XcvrApi):
     def set_datapath_init(self, channel):
         """
         Put the CMIS datapath into the initialized state
-
         Args:
             channel:
                 Integer, a bitmask of the lanes on the host side
                 e.g. 0x5 for lane 0 and lane 2.
-
         Returns:
             Boolean, true if success otherwise false
         """
+        if self.is_coherent_module():
+            channel = (1 << self.NUM_CHANNELS) - 1
         cmis_major = self.xcvr_eeprom.read(consts.CMIS_MAJOR_REVISION)
         data = self.xcvr_eeprom.read(consts.DATAPATH_DEINIT_FIELD)
         for lane in range(self.NUM_CHANNELS):
@@ -2640,6 +2640,7 @@ class CmisApi(XcvrApi):
             else:               # CMIS v3
                 data |= (1 << lane)
         self.xcvr_eeprom.write(consts.DATAPATH_DEINIT_FIELD, data)
+
 
     def set_datapath_deinit(self, channel):
         """
@@ -2764,34 +2765,42 @@ class CmisApi(XcvrApi):
     def set_application(self, channel, appl_code, ec=0):
         """
         Update the selected application code to the specified lanes on the host side
-
         Args:
             channel:
                 Integer, a bitmask of the lanes on the host side
                 e.g. 0x5 for lane 0 and lane 2.
             appl_code:
                 Integer, the desired application code
-
         Returns:
             Boolean, true if success otherwise false
         """
-        # Update the application selection
+        full_channel = (1 << self.NUM_CHANNELS) - 1
+        coherent = self.is_coherent_module()
+        # Coherent modules require module-wide AppSel programming with
+        # unique DataPath IDs per host lane.
+        if coherent:
+            channel = full_channel
         lane_first = -1
         for lane in range(self.NUM_CHANNELS):
             if ((1 << lane) & channel) == 0:
                 continue
             if lane_first < 0:
                 lane_first = lane
+        for lane in range(self.NUM_CHANNELS):
+            if ((1 << lane) & channel) == 0:
+                continue
             addr = "{}_{}_{}".format(consts.STAGED_CTRL_APSEL_FIELD, 0, lane + 1)
-            data = (appl_code << 4) | (lane_first << 1)
-            #set EC bit
-            data|= ec
+            dp_id = lane if coherent else lane_first
+            data = (appl_code << 4) | (dp_id << 1)
+            data |= ec
             self.xcvr_eeprom.write(addr, data)
 
     def scs_apply_datapath_init(self, channel):
         '''
         This function applies DataPathInit
         '''
+        if self.is_coherent_module():
+            channel = (1 << self.NUM_CHANNELS) - 1
         return self.xcvr_eeprom.write("%s_%d" % (consts.STAGED_CTRL_APPLY_DPINIT_FIELD, 0), channel)
 
     def decommission_all_datapaths(self):
