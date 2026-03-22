@@ -2714,7 +2714,7 @@ class CmisApi(XcvrApi):
                 continue
             key = "{}_{}".format(prefix, app)
             val = dic.get(key)
-            if val in [None, 'Unknown']:
+            if val is None:
                 continue
             buf['module_media_interface_id'] = val
 
@@ -2776,8 +2776,10 @@ class CmisApi(XcvrApi):
         """
         full_channel = (1 << self.NUM_CHANNELS) - 1
         coherent = self.is_coherent_module()
-        # Coherent modules require module-wide AppSel programming with
-        # unique DataPath IDs per host lane.
+        # For coherent modules, derive host_lane_count from the port's
+        # lane mask to correctly group lanes into DataPaths.
+        # E.g. 8-lane app → all lanes in DP 0; 4-lane app → DP 0 and DP 1.
+        lanes_per_dp = bin(channel).count('1') if coherent else 0
         if coherent:
             channel = full_channel
         lane_first = -1
@@ -2790,7 +2792,7 @@ class CmisApi(XcvrApi):
             if ((1 << lane) & channel) == 0:
                 continue
             addr = "{}_{}_{}".format(consts.STAGED_CTRL_APSEL_FIELD, 0, lane + 1)
-            dp_id = lane if coherent else lane_first
+            dp_id = (lane // lanes_per_dp) if coherent else lane_first
             data = (appl_code << 4) | (dp_id << 1)
             data |= ec
             self.xcvr_eeprom.write(addr, data)
